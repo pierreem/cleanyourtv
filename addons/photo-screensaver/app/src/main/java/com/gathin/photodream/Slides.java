@@ -6,6 +6,9 @@ import android.animation.PropertyValuesHolder;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.RectF;
+import android.graphics.Paint;
+import android.graphics.Canvas;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
@@ -324,6 +327,33 @@ final class Slides {
         if (old instanceof Bitmap) ((Bitmap) old).recycle();
     }
 
+    /**
+     * A picture whose shape is close to the screen's still fills it (cropped a little). Any other, such as a
+     * portrait photo on a 16:9 TV, is shown whole, centred on a blurred, darkened copy of itself that fills
+     * the screen: cropping it would keep only a band from its middle, as if zoomed in.
+     */
+    private Bitmap fitted(Bitmap picture) {
+        int w = picture.getWidth(), h = picture.getHeight();
+        if (!Media.needsFit(w, h, width, height)) return picture;
+        Bitmap screen = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
+        Canvas canvas = new Canvas(screen);
+        Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+        // background: the picture shrunk to a few pixels, then stretched over the screen = a soft blur
+        int tiny = 16;
+        Bitmap small = Bitmap.createScaledBitmap(picture, tiny, Math.max(1, tiny * h / w), true);
+        float cover = Math.max((float) width / small.getWidth(), (float) height / small.getHeight());
+        float bw = small.getWidth() * cover, bh = small.getHeight() * cover;
+        canvas.drawBitmap(small, null, new RectF((width - bw) / 2, (height - bh) / 2, (width + bw) / 2, (height + bh) / 2), smooth);
+        small.recycle();
+        canvas.drawColor(0x99000000);
+        // the whole picture, centred
+        float fit = Math.min((float) width / w, (float) height / h);
+        float fw = w * fit, fh = h * fit;
+        canvas.drawBitmap(picture, null, new RectF((width - fw) / 2, (height - fh) / 2, (width + fw) / 2, (height + fh) / 2), smooth);
+        picture.recycle();
+        return screen;
+    }
+
     private Bitmap decode(File file) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
@@ -344,6 +374,7 @@ final class Slides {
             options.inPreferredConfig = Bitmap.Config.RGB_565;
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
+            decoded = fitted(decoded);
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
             if (gpu == null) return decoded;
             decoded.recycle();

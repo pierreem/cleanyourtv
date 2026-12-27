@@ -32,6 +32,7 @@ public class SettingsActivity extends Activity {
     private TextView weatherStatus;
     private Button locationButton;
     private TextView secondsLabel;
+    private TextView pairStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,6 +48,16 @@ public class SettingsActivity extends Activity {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         title.setPadding(0, 0, 0, dp(16));
         list.addView(title);
+
+        pairStatus = new TextView(this);
+        pairStatus.setPadding(dp(8), 0, 0, dp(4));
+        list.addView(pairStatus);
+        Button pair = new Button(this);
+        pair.setText(R.string.pair_button);
+        pair.setOnClickListener(v -> startActivity(new Intent(this, PairActivity.class)));
+        list.addView(pair, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        list.addView(createSpacer(dp(16)));
 
         list.addView(toggle(Options.CLOCK, R.string.option_clock, null));
         list.addView(toggle(Options.CLOCK_FADES, R.string.option_clock_fades, null));
@@ -119,13 +130,14 @@ public class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
         setContentView(scroll);
-        list.getChildAt(1).requestFocus();
+        scroll.post(pair::requestFocus);   // after layout: in onCreate the focus went elsewhere
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         updateWeatherStatus();   // back from the TV's location settings
+        updatePairStatus();      // back from pairing
     }
 
     private interface Changed {
@@ -170,6 +182,13 @@ public class SettingsActivity extends Activity {
     private void updateSecondsLabel() {
         int seconds = Options.load(this).secondsPerPicture;
         secondsLabel.setText(String.format(getString(R.string.seconds_per_picture), seconds));
+    }
+
+    private void updatePairStatus() {
+        java.io.File dir = getExternalFilesDir(null);
+        String url = dir == null ? null : RemoteSync.readUrl(new java.io.File(dir, Media.REMOTE));
+        pairStatus.setText(url == null ? getString(R.string.pair_status_none)
+                : getString(R.string.pair_status_connected, android.net.Uri.parse(url).getHost()));
     }
 
     private void weatherChanged(boolean on) {

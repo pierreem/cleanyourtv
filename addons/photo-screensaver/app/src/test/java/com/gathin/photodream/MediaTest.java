@@ -80,4 +80,12 @@ public class MediaTest {
             out.write(new byte[bytes]);
         }
     }
+
+    @Test public void picturesFarFromTheScreenShapeAreShownWhole() {
+        assertFalse(Media.needsFit(4000, 2250, 1920, 1080));   // 16:9 fills the screen
+        assertFalse(Media.needsFit(4000, 2400, 1920, 1080));   // 5:3, close enough: cropped a little
+        assertTrue(Media.needsFit(3000, 4000, 1920, 1080));    // portrait: whole, on a blurred background
+        assertTrue(Media.needsFit(4000, 3000, 1920, 1080));    // 4:3 landscape: whole too
+        assertTrue(Media.needsFit(6000, 2000, 1920, 1080));    // panorama
+    }
 }

@@ -233,10 +233,11 @@ public class HomeKeyService extends AccessibilityService {
         // power_on_home, off by default. Not with boot_to_live_tv, or with Live TV picked as the Open on start app:
         // those open Live TV on purpose at boot.
         String openOnStart = config.openOnStartChoice
-                ? getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getString(OpenOnStart.KEY, "") : "";
+                ? OpenOnStart.picked(this) : "";
         powerOnLiveTv = config.powerOnHome && !config.bootToLiveTv && !config.liveTvPackage.equals(openOnStart)
                 ? config.liveTvPackage : "";
-        powerOnAlways = config.powerOnHomeAlways && !config.bootToLiveTv && openOnStart.isEmpty();
+        powerOnAlways = config.powerOnHomeAlways && !config.bootToLiveTv;
+        startApp = openOnStart;
         if (!powerOnLiveTv.isEmpty() || powerOnAlways) {
             armPowerOnHome();
         } else if (screenOnReceiver != null) {
@@ -441,8 +442,23 @@ public class HomeKeyService extends AccessibilityService {
 
     /** power_on_home_always: Home, unless a key was pressed since the screen came on (the user has the TV). */
     private void homeAtPowerOn() {
-        if (stillArmed(SystemClock.elapsedRealtime(), powerOnUntil)) openHome();
+        if (!stillArmed(SystemClock.elapsedRealtime(), powerOnUntil)) return;
+        // Open on start app: at boot, Home opens it (after open_on_start_network_wait); after a wake from standby,
+        // open it here, as the firmware has put its last source back in front of everything.
+        if (!startApp.isEmpty() && SystemClock.elapsedRealtime() >= BOOT_WINDOW_MS) {
+            Intent i = OpenOnStart.intent(getPackageManager(), startApp);
+            if (i != null) {
+                try {
+                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
+        openHome();
     }
+    /** The Open on start app, "" for none; set with powerOnAlways. */
+    private String startApp = "";
 
     static boolean stillArmed(long now, long armedUntil) {
         return now < armedUntil;
@@ -461,6 +477,58 @@ public class HomeKeyService extends AccessibilityService {
     /** The settings menu offers Restart only while this helper is bound: it opens the system power menu. */
     static boolean canOpenPowerMenu() {
         return running != null;
+    }
+
+    /** restart_button: labels of the power menu's Restart action (SystemUI's phone-style global actions dialog, whose
+     *  frame keeps the D-pad focus on TVs, so the remote cannot reach the buttons). Matched as substrings. */
+    private static final String[] RESTART_LABELS = {"Redémarrer", "Restart", "Reboot", "Neu starten", "Reiniciar",
+            "Riavvia", "Opnieuw opstarten", "Uruchom ponownie"};
+    private int restartTries;
+    private final Runnable clickRestart = new Runnable() {
+        @Override public void run() {
+            if (clickRestartNode()) return;
+            if (++restartTries < 15) handler.postDelayed(this, 200);
+        }
+    };
+
+    /** restart_button: opens the power menu, then clicks its Restart action for the user. */
+    static boolean restart() {
+        HomeKeyService service = running;
+        if (service == null) return false;
+        AccessibilityServiceInfo info = service.getServiceInfo();
+        if (info != null && (info.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+            info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            service.setServiceInfo(info);
+        }
+        service.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG);
+        service.restartTries = 0;
+        service.handler.removeCallbacks(service.clickRestart);
+        service.handler.postDelayed(service.clickRestart, 300);
+        return true;
+    }
+
+    private boolean clickRestartNode() {
+        java.util.List<android.view.accessibility.AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
+                if (r != null) roots.add(r);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        android.view.accessibility.AccessibilityNodeInfo active = getRootInActiveWindow();
+        if (active != null) roots.add(active);
+        for (android.view.accessibility.AccessibilityNodeInfo root : roots) {
+            if (root.getPackageName() == null || !"com.android.systemui".contentEquals(root.getPackageName())) continue;
+            for (String label : RESTART_LABELS) {
+                for (android.view.accessibility.AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(label)) {
+                    android.view.accessibility.AccessibilityNodeInfo c = n;
+                    while (c != null && !c.isClickable()) c = c.getParent();
+                    if (c != null && c.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The system power menu (Restart, and Power off where the firmware has it); the TV asks before it acts. */

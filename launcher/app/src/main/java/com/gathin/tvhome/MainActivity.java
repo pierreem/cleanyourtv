@@ -868,6 +868,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
         addTopBarApps(cfg.topBarApps, cfg.launchActions);
+        if (getResources().getBoolean(R.bool.restart_button)) addRestartButton();
         iconOnlyButtons = cfg.iconOnlyButtons;
         topMenu = cfg.topMenu;
         wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
@@ -2658,6 +2659,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
+    /** restart_button: a top-bar button that opens the system power menu (Restart), through HomeKeyService. */
+    private void addRestartButton() {
+        ViewGroup bar = findViewById(R.id.topButtons);
+        TextView button = (TextView) getLayoutInflater().inflate(R.layout.top_app_button, bar, false);
+        button.setId(View.generateViewId());
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_restart, 0, 0, 0);
+        button.setContentDescription(getString(R.string.power_menu));
+        button.setOnClickListener(v -> {
+            if (!HomeKeyService.restart()) android.widget.Toast.makeText(this, "HOME_KEY_SERVICE=1", android.widget.Toast.LENGTH_LONG).show();
+        });
+        bar.addView(button, bar.indexOfChild(getResources().getBoolean(R.bool.rtl_menu_bar) ? btnVpn : btnWifi));
+        topAppButtons.add(button);
+    }
+
     @Override public void onLibraryUp() {
         if (adapter.appCount() == 0) { firstTopButton().requestFocus(); return; }
         int lastRow = ((adapter.appCount() - 1) / COLUMNS) * COLUMNS;
@@ -3276,8 +3291,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      *  low-memory TV the app can push the launcher out of memory, and an apply() still in flight was lost then, so
      *  every Home press opened the app again. */
     private boolean openLiveTvAfterBoot() {
-        String app = openOnStartChoice ? getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)
-                .getString(OpenOnStart.KEY, "") : "";
+        String app = openOnStartChoice ? OpenOnStart.picked(this) : "";
         if (!bootToLiveTv && app.isEmpty()) return false;
         int boot = OpenOnStart.boot(this);
         SharedPreferences prefs = getSharedPreferences(OpenOnStart.BOOT_PREFS, MODE_PRIVATE);
@@ -3296,7 +3310,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** open_on_start_on_wake: the remote's power button is a light sleep on some sets, with no boot for
      *  openLiveTvAfterBoot to catch. */
     private void openStartAppOnWake() {
-        String app = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getString(OpenOnStart.KEY, "");
+        String app = OpenOnStart.picked(this);
         if (app.isEmpty() || app.equals(getPackageName())) return;
         Intent i = OpenOnStart.intent(getPackageManager(), app);
         if (i != null) openWhenReady(i);

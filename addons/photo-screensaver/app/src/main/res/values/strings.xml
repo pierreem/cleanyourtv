@@ -21,4 +21,14 @@
     <string name="preview">Preview</string>
     <string name="seconds_per_picture">Time per picture: %d seconds</string>
     <string name="idle_minutes">Start screensaver after: %d minutes</string>
+    <string name="pairing_server" translatable="false">https://biblix.guerton.co</string>
+    <string name="pair_button">Connect to a photo server (QR code)</string>
+    <string name="pair_status_none">Photos come only from sync.sh. Connect a photo server to get them from there.</string>
+    <string name="pair_status_connected">Photos come from %s (synced every 10 minutes).</string>
+    <string name="pair_title">Connect the photos</string>
+    <string name="pair_how">Scan this QR code with your phone, sign in, check the code and confirm.</string>
+    <string name="pair_starting">Asking the server for a code…</string>
+    <string name="pair_waiting">Waiting for the confirmation on the phone…</string>
+    <string name="pair_done">Connected. The photos arrive in a minute.</string>
+    <string name="pair_offline">Cannot reach %s. Retrying…</string>
 </resources>

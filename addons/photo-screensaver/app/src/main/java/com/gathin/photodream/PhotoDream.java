@@ -19,6 +19,7 @@ public class PhotoDream extends DreamService {
     @Override
     public void onDreamingStarted() {
         super.onDreamingStarted();
+        RemoteSync.maybeSync(this);   // new photos show from the next start
         if (scene != null) scene.start();
     }
 

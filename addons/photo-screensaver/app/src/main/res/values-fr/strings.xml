@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pair_button">Connecter à un serveur de photos (QR code)</string>
+    <string name="pair_status_none">Les photos viennent seulement de sync.sh. Connectez un serveur de photos pour les recevoir de là.</string>
+    <string name="pair_status_connected">Les photos viennent de %s (synchronisées toutes les 10 minutes).</string>
+    <string name="pair_title">Connecter les photos</string>
+    <string name="pair_how">Scannez ce QR code avec votre téléphone, connectez-vous, vérifiez le code et confirmez.</string>
+    <string name="pair_starting">Demande d\'un code au serveur…</string>
+    <string name="pair_waiting">En attente de la confirmation sur le téléphone…</string>
+    <string name="pair_done">Connectée. Les photos arrivent dans une minute.</string>
+    <string name="pair_offline">Impossible de joindre %s. Nouvel essai…</string>
+</resources>

@@ -12,6 +12,10 @@ import java.util.regex.Pattern;
 final class Media {
     static final String PICTURES = "pictures";
     static final String SECONDS = "seconds.txt";
+    /** One line: the photo.guerton.co API URL with its token (RemoteSync). */
+    static final String REMOTE = "remote.txt";
+    /** Minutes of inactivity before the screensaver, put back at every boot (IdleTimeout). */
+    static final String IDLE = "idle.txt";
     static final int DEFAULT_SECONDS = 20;
     static final int MAX_FILES = 100;
     static final long IMAGE_MAX = 10L * 1024 * 1024;
@@ -41,6 +45,8 @@ final class Media {
     static String path(List<String> segments) {
         if (segments == null) return null;
         if (segments.size() == 1 && SECONDS.equals(segments.get(0))) return SECONDS;
+        if (segments.size() == 1 && REMOTE.equals(segments.get(0))) return REMOTE;
+        if (segments.size() == 1 && IDLE.equals(segments.get(0))) return IDLE;
         if (segments.size() == 2 && PICTURES.equals(segments.get(0)) && file(segments.get(1))) {
             return PICTURES + "/" + segments.get(1);
         }
@@ -110,6 +116,13 @@ final class Media {
     }
 
     /** {inDensity, inTargetDensity} that scale a sampled picture down to what CENTER_CROP shows, or null. */
+    /** Crop to fill only when the picture's shape is within 15 % of the screen's; otherwise show it whole. */
+    static boolean needsFit(int w, int h, int screenW, int screenH) {
+        if (w <= 0 || h <= 0 || screenW <= 0 || screenH <= 0) return false;
+        double ratio = ((double) w / h) / ((double) screenW / screenH);
+        return ratio < 0.85 || ratio > 1.0 / 0.85;
+    }
+
     static int[] coverScale(int width, int height, int screenW, int screenH) {
         if ((long) screenW * height >= (long) screenH * width) {
             return width > screenW ? new int[]{width, screenW} : null;

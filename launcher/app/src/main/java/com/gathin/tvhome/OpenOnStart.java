@@ -19,6 +19,12 @@ final class OpenOnStart {
     private OpenOnStart() {
     }
 
+    /** The Open on start app: the one picked in Launcher settings ("" for Off), else open_on_start_default. */
+    static String picked(Context ctx) {
+        android.content.SharedPreferences p = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        return p.contains(KEY) ? p.getString(KEY, "") : ctx.getString(R.string.open_on_start_default);
+    }
+
     /** Whether the first Home of this boot opens {@code pkg}: a known boot not handled yet, and an app that is not
      *  the launcher itself (which would only reopen Home). */
     static boolean due(int boot, int handledBoot, String pkg, String self) {
